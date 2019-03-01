@@ -22,6 +22,7 @@ When transmitting and receiving packets, all packet data must be copied from use
 Instead of having the transmit and receive point to buffers in kernel space which will later require to copy, a region of memory in user space is allocated, and mapped to a given region of physical memory, to be shared memory between the kernel buffers and the user-space buffers, then point each descriptor buffer to its corresponding place in the newly allocated memory.
 
 **Kernel-Bypassing**
+
 The kernel bypass is when you manage yourself, in the user-space, the network stack and hardware stuff. It is hard, but you will gain a lot of performance (there is zero-copy since all the data are in the user-space). So, kernel-bypassing uses zero-copy but it is faster as the application handles everything and kernel has no control.
 
 ### Q4: What NIC does?
@@ -42,19 +43,22 @@ Rings are basically buffers of the NIC. Both of these rings are considered a typ
 
 Consider the receive ring. Each entry in it describes a place that the hardware can place an incoming packet. The buffer in the descriptor says where in main memory to place the packet and the length says how big that buffer is. When a packet arrives, a networking card will generally generate an interrupt, thus letting the operating system know that it should check the ring.
 
-The transmit side is similar, but slightly different in orientation. The OS places descriptors into the ring and then indicates to the networking card that it should transmit those packets. The descriptor says where in memory to find the packet and the length says how long the packet is. The metadata may include information such as whether the packet is broken up into one or more descriptors, the type of data in the packet, or optional features to perform.
+The transmit side is similar but slightly different in orientation. The OS places descriptors into the ring and then indicates to the networking card that it should transmit those packets. The descriptor says where in memory to find the packet and the length says how long the packet is. The metadata may include information such as whether the packet is broken up into one or more descriptors, the type of data in the packet, or optional features to perform.
 
-When NIC receives the packets, it puts into the ring and interrputs the OS to check the ring. OS receives the interrupt and check the position of hardware pointer. Then it processes the packets between its pointer and hardware pointer.
+When NIC receives the packets, it puts into the ring and interrupts the OS to check the ring. OS receives the interrupt and checks the position of hardware pointer. Then it processes the packets between its pointer and hardware pointer.
 
 When you send packets, it's similar. The OS fills in descriptors and then notifies the hardware. Once the hardware has sent them out on the wire, it then injects an interrupt and indicates which descriptors it's written to the network, allowing the OS to free the associated memory.
 
-### Q6: Solutions to large number of interrupts
+### Q6: Solutions to a large number of interrupts
 **Solution 1**
-The first way that this is often handled is to simply do less. Modern devices have interrupt throttling. This allows device drivers to limit the number of interrupts that occur per second per ring. It sets an upper bound on interrupts per second, then the device will enforce a minimum amount of time between interrupts. For example you wanted to allow 8000 interrupts per second, then this would mean that an interrupt could fire at most every 125 microseconds.
+The first way that this is often handled is to simply do less. Modern devices have interrupt throttling. This allows device drivers to limit the number of interrupts that occur per second per ring. It sets an upper bound on interrupts per second, then the device will enforce a minimum amount of time between interrupts. For example, you wanted to allow 8000 interrupts per second, then this would mean that an interrupt could fire at most every 125 microseconds.
 
 When an interrupt comes in, the operating system can process more than one packet per interrupt. If there are several packets available in the ring, then there's nothing that stops the system from processing multiple in a single interrupt and in fact, if you want to perform well at higher speeds, you need to. But here trade-off is minor lag till interrupt is made to the OS.
 
 **Solution 2**
-In this solution, we simply turn off the interrupts. The OS will check if there are any packets to be processed and marks the packets as processed. Then NIC will continue storing incoming packets to the ring. Then OS will process the packets with a dedicated thread. This is called polling.
+In this solution, we simply turn off the interrupts. The OS will check if there are any packets to be processed and marks the packets as processed. Then, NIC will continue storing incoming packets to the ring. Then OS will process the packets with a dedicated thread. This is called polling.
 
 Polling works in conjunction with dedicated rings being used for classification. In essence, when the OS notices that there's a large number of packets coming in on the ring, it will then transition the ring to polling mode, disabling interrupts. The dedicated thread will then continue to poll the ring for work, consuming up to a fixed number of packets in any one poll. After that, if there is still a large backlog, it will keep polling until a low watermark is reached, at which point it will disable polling and transition back to interrupt based processing.
+
+### Q7: What is Promiscuous mode?
+In a network, promiscuous mode allows a NIC to intercept and read each network packet that arrives in its entirety. NIC stops filtering the packets according to the MC address and starts accepting all packets and puts in ring buffers. This mode is generally used to monitor the network.
