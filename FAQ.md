@@ -1,12 +1,12 @@
 We have listed all the questions we faced and tried to resolved below for reference:
 
 ### Q1: What is kernel latency?
-Generally, we don't include kernel latency while calculating round trip time as it is negligible. But in specialised scenarios like datacenters, requirement is to process millions to packets per second. There, kernel latency can become a bottleneck. The speed of vanilla Linux kernel networking is not sufficient for more specialized workloads especially since the network cards are capable of handling a much higher throughput. Modern 10Gbps NIC's can usually process at least 10M pps.
+Generally, we don't include kernel latency while calculating round trip time as it is negligible. But in specialised scenarios like datacenters, the requirement is to process millions to packets per second. There, kernel latency can become a bottleneck. The speed of vanilla Linux kernel networking is not sufficient for more specialized workloads especially since the network cards are capable of handling a much higher throughput. Modern 10Gbps NIC's can usually process at least 10M pps.
 
 So, we need to bypass the kernel in order to improve the performance.
 
 ### Q2: Why kernel bypassing is required?
-Originally devices could handle 10 Mbits of traffic in a single second. If you assume a default MTU of 1500 bytes and that every packet was that size (depending on your workload, this can easily be a bad assumption), then that means that a device could in theory receive about 833 packets in a given second (10 Mbit/s * 1,000,000 bits/Mbit / 8 bits/byte / 1500 bytes/packet).
+Originally devices could handle 10 Mbits of traffic in a single second. If you assume a default MTU of 1500 bytes and that every packet was that size (depending on your workload, this can easily be a bad assumption), then that means that a device could, in theory, receive about 833 packets in a given second (10 Mbit/s * 1,000,000 bits/Mbit / 8 bits/byte / 1500 bytes/packet).
 
 For every packet/some packets received, interrupt is made by NIC to OS to copy the packets to its buffer. So if we had 833 packets per second and then we assume that each interrupt only has a single packet (the worst case), we have 833 interrupts per second and we have over 1 ms to process each packet. Okay, that's easy.
 
@@ -14,7 +14,7 @@ Now, we're not using 10 Mbit/s devices, we're often using 10 Gbit/s devices. Tha
 
 Thus, we need to move the packets from NIC directly to user-space to avoid the interrupts and copies between kernel and user spaces.
 
-### Q3: Difference between Kernel Bypassing and Zero Copy
+### Q3: Why zero-copy doesn't solve the problem? What's difference between zero-copy and kernel bypassing?
 **Zero-Copy**
 
 When transmitting and receiving packets, all packet data must be copied from user-space buffers to kernel-space buffers for transmitting and vice versa for receiving. A zero-copy driver avoids this by having user space and the driver share packet buffer memory directly.
@@ -60,5 +60,17 @@ In this solution, we simply turn off the interrupts. The OS will check if there 
 
 Polling works in conjunction with dedicated rings being used for classification. In essence, when the OS notices that there's a large number of packets coming in on the ring, it will then transition the ring to polling mode, disabling interrupts. The dedicated thread will then continue to poll the ring for work, consuming up to a fixed number of packets in any one poll. After that, if there is still a large backlog, it will keep polling until a low watermark is reached, at which point it will disable polling and transition back to interrupt based processing.
 
+This concept is called New API(NAPI) is enabled from Linux kernel version 2.6. Its documentation can be found [here](https://wiki.linuxfoundation.org/networking/napi).
+
 ### Q7: What is Promiscuous mode?
 In a network, promiscuous mode allows a NIC to intercept and read each network packet that arrives in its entirety. NIC stops filtering the packets according to the MC address and starts accepting all packets and puts in ring buffers. This mode is generally used to monitor the network.
+
+### Q8: What is sk_buff data structure?
+When a network card first receives a packet, it sends it to a receive queue or RX. From there, it gets copied to the main memory via the DMA (Direct Memory Access) mechanism. Afterwards, the system needs to be notified of the new packet by interrupt and pass the data onto a specially allocated buffer (Linux allocates these buffers for every packet). These specially allocated buffers are sk_buff in Linux kernel. This struct is allocated for each packet and becomes free when a packet enters the userspace. This operation consumes a lot of bus cycles (i.e. cycles that transfer data from the CPU to the main memory).
+
+[Elixir Documentation-skbuff](https://elixir.bootlin.com/linux/latest/source/include/linux/skbuff.h)
+
+### Q9: What are other bottlenecks other than interrupts?
+Linux network stack was originally designed to be compatible with as many protocols as possible. As such, metadata for all of these protocols is included in the sk_buff struct, but that’s simply not necessary for processing specific packets. Because of this overly complicated struct, processing is slower than it could be.
+
+Another factor that negatively affects performance is context switching. When an application in the user space needs to send or receive a packet, it executes a system call. The context is switched to kernel mode and then back to user mode. This consumes a significant amount of system resources.
