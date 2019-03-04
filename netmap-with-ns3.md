@@ -6,9 +6,10 @@ These steps are referenced from [here](https://github.com/pasquimp/ns-3-dev-git/
 
 2. Netmap provides different modes according to the network drivers used. The generic mode doesn't modify the network drivers. You can check other modes available [here](https://github.com/luigirizzo/netmap#installation-instructions).
 
-`cd netmap`
-
-`./configure --no-drivers`
+```
+cd netmap
+./configure --no-drivers
+```
 
 3. Then we generate the netmap kernel mode i.e. netmap.ko with
 
