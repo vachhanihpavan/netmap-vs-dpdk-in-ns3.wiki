@@ -29,7 +29,20 @@ make install
 git clone https://github.com/pasquimp/ns-3-dev-git -b socis
 ```
 
-6. Switching an interface in netmap mode requires that the raw-socket-creator program in ns-3 has sudo privileges. Then, the user must configure ns-3 with the --enable-sudo option such as in the following configuration. Build profile in ns-3 is to set as optimized to get the best throughput.
+6. Enter promiscuous mode, and unbind the kernel drivers from NIC and connect with netmap driver
+```bash
+sudo ifconfig $device_name promisc
+sudo insmod netmap.ko
+```
+7. Change the variables(`deviceName`, `clientAddress`, `serverAddress`) in the example you are trying to run
+eg. `/src/fd-net-device/examples/fd-netmap-emu-onoff.cc`. Also set the `transportProt` to either Tcp/Udp. Modify the simulation timing as per requirement.
+
+9. On the server machine, start an `iperf` server using, 
+```
+iperf -s -p 8000 -i 2
+```
+
+10. Switching an interface in netmap mode requires that the raw-socket-creator program in ns-3 has sudo privileges. Then, the user must configure ns-3 with the --enable-sudo option such as in the following configuration. Build profile in ns-3 is to set as optimized to get the best throughput.
 
 ```
 ./waf configure --build-profile=optimized --enable-examples --enable-sudo
