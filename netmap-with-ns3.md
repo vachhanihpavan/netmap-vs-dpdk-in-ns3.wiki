@@ -13,16 +13,24 @@ cd netmap
 
 3. Then we generate the netmap kernel mode i.e. netmap.ko with
 
-`make`
+```
+make
+```
 
 4. Finally, install the netmap headers with
 
-`make install`
+```
+make install
+```
 
 5. Now we need to clone the ns-3 repository with the netmap support.
 
-`git clone https://github.com/pasquimp/ns-3-dev-git -b socis`
+```
+git clone https://github.com/pasquimp/ns-3-dev-git -b socis
+```
 
 6. Switching an interface in netmap mode requires that the raw-socket-creator program in ns-3 has sudo privileges. Then, the user must configure ns-3 with the --enable-sudo option such as in the following configuration. Build profile in ns-3 is to set as optimized to get the best throughput.
 
-`./waf configure --build-profile=optimized --enable-examples --enable-sudo`
+```
+./waf configure --build-profile=optimized --enable-examples --enable-sudo
+```
