@@ -11,7 +11,7 @@
 ## Week 2: 1st March to 7th March 2019
 Simulations were run for both netmap and DPDK in ns-3 and graphs plotted for the same.
 - netmap in ns-3: 
-   * Installation steps are detailed [here](https://github.com/vachhanihpavan/netmap-vs-dpdk-in-ns3/wiki/netmap-with-ns3).
+   * Installation steps are detailed [here](https://github.com/vachhanihpavan/netmap-vs-dpdk-in-ns3/wiki/netmap-with-ns-3).
    * Problem encountered: The simulation showed a decrease in throughput from around 600Mbps to less than 100Mbps after 30 seconds.
 - DPDK in ns-3: 
   * Installation steps were referenced from [here](https://github.com/ns-3-dpdk-integration/ns-3-dpdk/wiki).
